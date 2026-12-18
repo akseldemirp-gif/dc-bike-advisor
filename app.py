@@ -1,0 +1,124 @@
+"""DC Bike Advisor web interface. No trip history or accounts."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor, wait
+from datetime import datetime
+from pathlib import Path
+from time import monotonic
+
+import requests
+from flask import Flask, render_template, request
+
+import feeds
+from advisor import advice, distance, options
+
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 8192
+pool = ThreadPoolExecutor(max_workers=16)
+ERRORS = (requests.RequestException, ValueError, KeyError, IndexError, TypeError)
+
+
+def fetch(tasks, deadline):
+    """Keep working results if another provider times out."""
+    jobs = {key: pool.submit(fn, *args) for key, (fn, *args) in tasks.items()}
+    done, pending = wait(jobs.values(), timeout=max(0, deadline - monotonic()))
+    for job in pending:
+        job.cancel()
+    data = {}
+    for name, job in jobs.items():
+        if job in done:
+            try:
+                data[name] = job.result()
+            except ERRORS:
+                pass
+    return data, [key for key in tasks if key not in data]
+
+
+def result(data, missing, start, end):
+    weather = dict(
+        data.get("Weather", {}),
+        aqi=data.get("Air quality"),
+        alerts=data.get("DC alerts"),
+    )
+    route = data.get("Lane-focused")
+    rides = options(
+        data.get("Capital Bikeshare", []),
+        data.get("Lime", []),
+        start,
+        end,
+        route and route["km"],
+    )
+    title, reason = advice(weather, route, rides, missing)
+    return dict(
+        weather=weather,
+        rides=rides,
+        title=title,
+        reason=reason,
+        missing=missing,
+        routes={k: data[k] for k in ("Lane-focused", "Fast") if k in data},
+        start=start,
+        end=end,
+        checked=datetime.now(feeds.DC).strftime("%I:%M %p %Z"),
+    )
+
+
+@app.after_request
+def privacy(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@app.route("/", methods=["GET", "POST"])
+def index():
+    if request.method == "GET":
+        sample = json.loads(Path(__file__).with_name("sample.json").read_text())
+        return render_template(
+            "index.html",
+            origin="Dupont Circle",
+            destination="Union Station",
+            sample=True,
+            **result(sample, [], *feeds.LANDMARKS.values()),
+        )
+    origin = request.form.get("origin", "").strip()
+    destination = request.form.get("destination", "").strip()
+    form = dict(origin=origin, destination=destination)
+    deadline = monotonic() + 11
+    for field, place in form.items():
+        if not 1 <= len(place) <= 160:
+            return render_template(
+                "index.html", **form, error=f"Enter a {field} of 1 to 160 characters."
+            )
+    points, missing = fetch(
+        {key: (feeds.geocode, value) for key, value in form.items()}, deadline
+    )
+    if missing:
+        return render_template(
+            "index.html",
+            **form,
+            error="Couldn’t confirm the "
+            + " and ".join(missing)
+            + ". Try a more specific DC address or retry.",
+        )
+    a, b = points["origin"], points["destination"]
+    if distance(a, b) < 1:
+        return render_template(
+            "index.html", **form, error="Choose two different places in DC."
+        )
+    data, missing = fetch(
+        {
+            "Capital Bikeshare": (feeds.stations,),
+            "Lime": (feeds.vehicles,),
+            "Weather": (feeds.forecast, a),
+            "DC alerts": (feeds.alerts,),
+            "Air quality": (feeds.air, a),
+            "Lane-focused": (feeds.route, a, b, "safety"),
+            "Fast": (feeds.route, a, b, "fastbike"),
+        },
+        deadline,
+    )
+    return render_template("index.html", **form, **result(data, missing, a, b))
+
+
+if __name__ == "__main__":
+    app.run()

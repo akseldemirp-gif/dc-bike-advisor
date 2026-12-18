@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DC Bike Advisor</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="/static/map.js"></script>
+</head>
+<body>
+<header><a href="/" class="brand"><svg width="39" height="30" viewBox="0 0 42 30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="20" r="7"/><circle cx="33" cy="20" r="7"/><path d="M9 20l7-12 6 12H9m13 0 7-12H16l-2-4h-3m22 16L27 3h-5"/></svg>DC Bike Advisor</a><span>Washington, DC</span></header>
+<main>
+<section class="planner">
+<h1>Plan your ride</h1>
+<form method="post">
+<div class="fields">
+<label>From<input name="origin" required maxlength="160" value="{{origin}}" placeholder="Starting address"></label>
+<button id="swap" type="button" aria-label="Swap start and destination">⇅</button>
+<label>To<input name="destination" required maxlength="160" value="{{destination}}" placeholder="Destination"></label>
+</div>
+<button class="primary" type="submit">{{'Check live trip' if sample else 'Check trip' if error else 'Refresh trip'}} <span>→</span></button>
+</form>
+{% if error %}<p role="alert">{{error}}</p><a href="/">View sample trip</a>
+{% else %}
+<div class="status {{'caution' if title!='Ride'}}">
+<small>{{'Sample trip · Simulated weather' if sample else 'Checked at ' ~ checked}}</small>
+<h2>{{title}}</h2><p>{{reason}}</p>
+</div>
+{% if missing %}<p role="alert">Unavailable feeds: {{missing|join(', ')}}. Refresh to retry.</p>{% endif %}
+<div class="weather">
+{% for key,label,unit in [('temperature','Temp','°C'),('rain','Rain','%'),('wind','Wind',' km/h'),('aqi','US AQI','')] %}
+<div><small>{{label}}</small><strong>{{weather[key] ~ unit if weather.get(key)!=none else '—'}}</strong></div>
+{% endfor %}
+</div>
+<details><summary>Weather and riding limits</summary>
+<p>{{weather.alerts|join(', ') if weather.alerts else 'No active DC alerts' if weather.alerts==[] else 'Alert data unavailable'}}. The check covers this hour and next. The limits are 3°C minimum, 40% rain, 32 km/h wind and AQI 100 maximum. Any active DC alert advises against riding.</p></details>
+<h3>Ride options</h3>
+{% if rides.pair %}<article><b>Capital Bikeshare</b>
+{% for label,r in [('Pick up',rides.pickups[0]),('Return',rides.returns[0])] %}<p>{{label}} · {{r.name}} · {{r.meters|round|int}} m</p>{% endfor %}</article>{% endif %}
+{% if rides.best %}<article><b>Lime {{rides.best.kind}}</b><p>{{rides.best.meters|round|int}} m away · {{rides.best.range|round(1)}} km range</p></article>{% endif %}
+<details><summary>All nearby bikes, scooters and docks</summary>
+<p>Distances are straight-line estimates. Availability may change before you arrive.</p>
+{% for label,rows in [('Pickup stations',rides.pickups),('Return stations',rides.returns),('Lime',rides.lime)] %}
+<h4>{{label}}</h4>
+{% for r in rows %}<article>{{r.name or r.kind|capitalize}} · {{r.meters|round|int}} m
+<p>{% if label=='Lime' %}{{r.range|round(1) ~ ' km range' if r.range!=none else 'Range unknown'}}{{' · Eligible' if r.usable else ' · Outside limits'}}
+{% elif label=='Pickup stations' %}{{r.bikes}} bikes ({{r.ebikes if r.ebikes!=none else 'unknown'}} electric)
+{% else %}{{r.docks}} open docks{% endif %}</p></article>{% else %}<p>No results available.</p>{% endfor %}
+{% endfor %}</details>
+{% endif %}
+</section>
+{% if not error %}
+<section class="routes">
+<div class="top"><h2>Compare routes</h2><small>{{'Sample data' if sample else 'Leaving now'}}</small></div>
+<div class="cards">
+{% for name,r in routes.items() %}
+<button type="button" class="route" data-route="{{name}}" aria-pressed="{{'true' if loop.first else 'false'}}"><b><i></i>{{name}}</b>
+<strong>{{r.minutes|round(1)}} min</strong> {{r.km|round(1)}} km
+<span>{{r.coverage|round|int}}% on bike lanes or paths</span></button>
+{% else %}<p>Routes unavailable. Refresh to try again.</p>{% endfor %}
+</div>
+<div id="map" aria-label="Trip map">Loading map…</div>
+<div class="controls"><label><input type="checkbox" id="lanes"> DC lanes and trails</label><label><input type="checkbox" id="markers"> Rentals</label></div>
+<div id="notice" role="status"></div>
+<p>Riding times exclude walking. Lane coverage includes painted lanes and separated paths. The recommendation uses the lane-focused route.</p>
+<script id="trip" type="application/json">{{dict(routes=routes,start=start,end=end,rides=rides)|tojson}}</script>
+</section>
+{% endif %}
+</main>
+</body></html>
