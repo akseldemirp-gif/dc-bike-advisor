@@ -15,6 +15,7 @@
 <section class="planner">
 <h1>Plan your ride</h1>
 <form method="post">
+<input type="hidden" name="preferred" value="{{selected}}">
 <div class="fields">
 <label>From<input name="origin" required maxlength="160" value="{{origin}}" placeholder="Starting address"></label>
 <button id="swap" type="button" aria-label="Swap start and destination">⇅</button>
@@ -24,9 +25,15 @@
 </form>
 {% if error %}<p role="alert">{{error}}</p><a href="/">View sample trip</a>
 {% else %}
-<div class="status {{'caution' if title!='Ride'}}">
+<div aria-live="polite">
+{% for name,plan in plans.items() %}
+<div data-plan="{{name}}" {% if name!=selected %}hidden{% endif %}>
+<div class="status {{'caution' if plan.title!='Ride'}}">
 <small>{{'Sample trip · Simulated weather' if sample else 'Checked at ' ~ checked}}</small>
-<h2>{{title}}</h2><p>{{reason}}</p>
+<h2>{{plan.title}}</h2><p>{{plan.reason}}</p>
+{% if name %}<b class="current">{{name}} · {{routes[name].minutes|round(1)}} min</b>{% endif %}
+</div></div>
+{% endfor %}
 </div>
 {% if missing %}<p role="alert">Unavailable feeds: {{missing|join(', ')}}. Refresh to retry.</p>{% endif %}
 <div class="weather">
@@ -36,7 +43,11 @@
 </div>
 <details><summary>Weather and riding limits</summary>
 <p>{{weather.alerts|join(', ') if weather.alerts else 'No active DC alerts' if weather.alerts==[] else 'Alert data unavailable'}}. The check covers this hour and next. The limits are 3°C minimum, 40% rain, 32 km/h wind and AQI 100 maximum. Any active DC alert advises against riding.</p></details>
-<h3>Ride options</h3>
+<h3 id="options">Ride options</h3>
+{% for name,plan in plans.items() %}
+{% set rides = plan.rides %}
+<div data-plan="{{name}}" {% if name!=selected %}hidden{% endif %}>
+{% if name %}<p>{{name}} · Lime needs {{(routes[name].km * 1.3)|round(1,'ceil')}} km of range including a 30% buffer.</p>{% endif %}
 {% if rides.pair %}<article><b>Capital Bikeshare</b>
 {% for label,r in [('Pick up',rides.pickups[0]),('Return',rides.returns[0])] %}<p>{{label}} · {{r.name}} · {{r.meters|round|int}} m</p>{% endfor %}</article>{% endif %}
 {% if rides.best %}<article><b>Lime {{rides.best.kind}}</b><p>{{rides.best.meters|round|int}} m away · {{rides.best.range|round(1)}} km range</p></article>{% endif %}
@@ -49,6 +60,8 @@
 {% elif label=='Pickup stations' %}{{r.bikes}} bikes ({{r.ebikes if r.ebikes!=none else 'unknown'}} electric)
 {% else %}{{r.docks}} open docks{% endif %}</p></article>{% else %}<p>No results available.</p>{% endfor %}
 {% endfor %}</details>
+</div>
+{% endfor %}
 {% endif %}
 </section>
 {% if not error %}
@@ -56,15 +69,28 @@
 <div class="top"><h2>Compare routes</h2><small>{{'Sample data' if sample else 'Leaving now'}}</small></div>
 <div class="cards">
 {% for name,r in routes.items() %}
-<button type="button" class="route" data-route="{{name}}" aria-pressed="{{'true' if loop.first else 'false'}}"><b><i></i>{{name}}</b>{% for label in r.labels %}<span class="comparison">{{label}}</span>{% endfor %}
-<strong>{{r.minutes|round(1)}} min</strong> {{r.km|round(1)}} km
-<span>{{r.coverage|round|int}}% on bike lanes or paths</span></button>
+<button type="button" class="route" data-route="{{name}}" aria-pressed="{{'true' if name==selected else 'false'}}">
+  <b><i></i>{{name}}</b>
+  <span class="goal">{{'Favors quieter streets' if name=='Lower-Traffic Route' else 'Prioritizes shorter ride times'}}</span>
+  <span class="duration"><strong>{{r.minutes|round(1)}} min</strong> {{r.km|round(1)}} km</span>
+  <span>{{r.coverage|round|int}}% on bike lanes or paths</span>
+  <span class="bar"><span style="width:{{r.coverage|round|int}}%"></span></span>
+  <span class="comparison">{{r.labels|join(' · ')}}</span>
+</button>
 {% else %}<p>Routes unavailable. Refresh to try again.</p>{% endfor %}
+</div>
+<div id="selection" aria-live="polite">
+{% for name,plan in plans.items() if name %}
+<div data-plan="{{name}}" {% if name!=selected %}hidden{% endif %}>
+<b>{{name}}</b> · {{plan.title}} · <a href="#options">See ride options</a>
+</div>
+{% endfor %}
 </div>
 <div id="map" aria-label="Trip map">Loading map…</div>
 <div class="controls"><label><input type="checkbox" id="lanes"> DC lanes and trails</label><label><input type="checkbox" id="markers"> Rentals</label></div>
+<div id="tile-notice" role="status"></div>
 <div id="notice" role="status"></div>
-<p>Riding times exclude walking. Lane coverage includes painted lanes and separated paths. The ride and Lime range checks use Route 1, BRouter’s safety profile. Selecting a route highlights it on the map.</p>
+<p>Riding times exclude walking. Lane coverage includes painted lanes and separated paths. The lower-traffic profile uses road types. Live traffic counts are unavailable.</p>
 <script id="trip" type="application/json">{{dict(routes=routes,start=start,end=end,rides=rides)|tojson}}</script>
 </section>
 {% endif %}

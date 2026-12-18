@@ -25,7 +25,7 @@ No API keys, database or .env file are required. The optional BIKE_USER_AGENT en
 
 1. The first page replays my investigation with saved rental locations, routes and simulated fair weather. The map background and optional overlays still need internet access.
 2. Select **Check live trip** to look up current information. You can also enter two DC addresses or landmarks. Use the swap button to plan the return trip.
-3. Check the recommendation and expand the weather details. Compare the solid green and dashed purple routes by selecting their cards. The cards compare displayed riding time and lane coverage. One route can win both. A single result gets no comparison labels. Route 1 uses BRouter’s safety profile and determines the ride and range checks. Route 2 uses fastbike.
+3. Check the recommendation and expand the weather details. Compare the solid green and dashed purple routes by selecting their cards. The cards compare displayed riding time and lane coverage. One route can win both. A single result gets no comparison labels. Lower-Traffic Route uses BRouter’s safety profile to favor quieter roads without measuring live traffic. Speed-Focused Route uses fastbike. Select a card or tap its map line to update the ride decision and Lime range check. Refresh keeps your selection when available. A new search favors an eligible ride, then the route that wins both comparisons, then the lower-traffic profile.
 4. Turn on **Rentals** to find Bikeshare stations (red) and Lime vehicles (green). Tap or hover over a point for details. Open the nearby list for distances and counts. Refresh before leaving. A bike or dock can disappear between checks.
 
 ## How I make the recommendation

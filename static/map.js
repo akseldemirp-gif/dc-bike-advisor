@@ -4,8 +4,13 @@ const originInput = form.elements.origin;
 const destination = form.elements.destination;
 function edited() {
   submit.textContent = 'Check live trip →';
+  form.elements.preferred.value = '';
   const result = document.querySelector('.status small');
-  if (result) result.textContent = 'Previous trip · Check again for updated results';
+  if (result) {
+    document.querySelectorAll('.status small').forEach(label => {
+      label.textContent = 'Previous trip · Check again for updated results';
+    });
+  }
 }
 form.addEventListener('input', edited);
 document.querySelector('#swap').onclick = () => {
@@ -26,28 +31,50 @@ window.addEventListener('pageshow', () => {
 const trip = document.querySelector('#trip');
 if (trip) {
   const canvas = document.querySelector('#map');
-  if (window.L) {
-    canvas.textContent = '';
-    drawMap(JSON.parse(trip.textContent));
-  } else {
+  const buttons = document.querySelectorAll('.route');
+  const lines = window.L ? drawMap(JSON.parse(trip.textContent)) : {};
+  function choose(button) {
+    const name = button.dataset.route;
+    form.elements.preferred.value = name;
+    for (const panel of document.querySelectorAll('[data-plan]')) {
+      panel.hidden = panel.dataset.plan !== name;
+    }
+    for (const item of buttons) {
+      const selected = item === button;
+      item.setAttribute('aria-pressed', String(selected));
+      const line = lines[item.dataset.route];
+      if (line) {
+        line.setStyle({weight:selected ? 6 : 4, opacity:selected ? 1 : .52});
+        if (selected) line.bringToFront();
+      }
+    }
+  }
+  for (const button of buttons) {
+    button.onclick = () => choose(button);
+    lines[button.dataset.route]?.on('click', () => choose(button));
+    if (button.getAttribute('aria-pressed') === 'true') choose(button);
+  }
+  if (!window.L) {
+
     canvas.textContent = 'Map unavailable. See the route and rental details on this page.';
     document.querySelector('.controls').hidden = true;
   }
 }
 
 function drawMap({start, end, routes, rides}) {
+  document.querySelector('#map').textContent = '';
   const map = L.map('map', {scrollWheelZoom:false, maxZoom:16});
   const notice = document.querySelector('#notice');
   const tiles = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
   for (const name of ['Base', 'Reference']) {
     L.tileLayer(tiles + 'World_Light_Gray_' + name + '/MapServer/tile/{z}/{y}/{x}', {
       attribution:'Tiles © Esri · Routing © OpenStreetMap contributors · BRouter · DC GIS'
-    }).on('tileerror', () => { notice.textContent = 'Some background map tiles are unavailable.'; }).addTo(map);
+    }).on('tileerror', () => { document.querySelector('#tile-notice').textContent = 'Some background map tiles are unavailable.'; }).addTo(map);
   }
   const bounds = L.latLngBounds([start,end]);
   const lines = {};
   for (const [name, route] of Object.entries(routes)) {
-    const dashed = name === 'Route 2';
+    const dashed = name === 'Speed-Focused Route';
     lines[name] = L.polyline(route.path, {
       color:dashed ? '#794dce' : '#007557', dashArray:dashed ? '9 8' : null, weight:5
     }).bindTooltip([name, ...route.labels].join(' · ')).addTo(map);
@@ -58,19 +85,6 @@ function drawMap({start, end, routes, rides}) {
     L.marker(point,{title:label==='A'?'Start':'Destination',
       icon:L.divIcon({className:'pin', html:label, iconSize:[30,30]})}).addTo(map);
   }
-  const buttons = document.querySelectorAll('.route');
-  function highlight(button) {
-    for (const item of buttons) {
-      const selected = button === item;
-      item.setAttribute('aria-pressed', String(selected));
-      const line = lines[item.dataset.route];
-      line.setStyle({weight:selected ? 6 : 4, opacity:selected ? 1 : .55});
-      if (selected) line.bringToFront();
-    }
-  }
-  for (const button of buttons) button.onclick = () => highlight(button);
-  if (buttons.length) highlight(buttons[0]);
-
   const rentals = L.layerGroup();
   for (const row of [...rides.pickups, ...rides.returns, ...rides.lime]) {
     const tip = document.createElement('span');
@@ -93,8 +107,13 @@ function drawMap({start, end, routes, rides}) {
 
   const lanes = L.layerGroup();
   const toggle = document.querySelector('#lanes');
+  let legend = '';
   toggle.onchange = async () => {
-    if (!toggle.checked) return lanes.remove();
+    if (!toggle.checked) {
+      notice.textContent = '';
+      return lanes.remove();
+    }
+    notice.textContent = legend;
     lanes.addTo(map);
     if (lanes.getLayers().length) return;
     toggle.disabled = true;
@@ -115,7 +134,9 @@ function drawMap({start, end, routes, rides}) {
         failures.push(id===2?'Bike lanes':'Trails');
       }
     }));
-    notice.textContent = failures.length ? failures.join(' and ')+' unavailable.' : 'Blue lines show bike lanes. Brown lines show trails.';
+    legend = failures.length ? failures.join(' and ')+' unavailable.' : 'Blue lines show bike lanes. Brown lines show trails.';
+    notice.textContent = legend;
     toggle.disabled = false;
   };
+  return lines;
 }
