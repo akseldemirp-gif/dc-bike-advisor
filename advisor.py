@@ -64,7 +64,7 @@ def advice(weather, route, rides, missing):
         if weather.get(name) is None
     ]
     if not route:
-        incomplete.append("Route 1")
+        incomplete.append("cycling route")
     if not incomplete and not (rides["pair"] or rides["best"]):
         incomplete.extend(
             name for name in ("Lime", "Capital Bikeshare") if name in missing

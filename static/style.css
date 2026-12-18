@@ -41,10 +41,32 @@ article p{margin-top:2px}
 .route .comparison{font-weight:bold;color:var(--green);margin-top:3px}
 .route strong{display:inline-block;font-size:23px;letter-spacing:-.7px;color:var(--ink);margin:5px 8px 2px 0}
 i{display:inline-block;width:24px;border-top:4px solid #007557;margin:0 8px 4px 0}
-[data-route="Route 2"] i{border-top:4px dashed #794dce}
+[data-route="Speed-Focused Route"] i{border-top:4px dashed #794dce}
 #map{height:clamp(390px,53vh,660px);border-radius:12px;background:#e8efea}
 .controls{justify-content:start;gap:20px;margin:14px 0 4px}
 .controls label{display:flex;gap:5px;align-items:center;cursor:pointer}
 .pin{border:2px solid white;border-radius:50%;background:var(--ink);color:white;text-align:center;font:bold 14px/26px Arial;box-shadow:0 2px 5px #0004}
 :focus-visible{outline:3px solid #2472cf;outline-offset:3px}
 @media(max-width:850px){main{display:block;max-width:680px;margin:14px auto}section{padding:18px;margin-bottom:14px}.top h2{font-size:21px}.route{padding:10px;font-size:13px}.route strong{display:block;font-size:19px}#map{height:340px}header span{display:none}.cards{gap:7px}.weather strong{font-size:14px}}
+[hidden]{display:none!important}
+.current{display:block;margin-top:8px;font-size:13px}
+.route{display:flex;flex-direction:column;align-items:stretch;gap:5px;justify-content:start}
+.route b{font-size:15px}
+.route .goal{font-size:13px}
+.route .bar{height:5px;border-radius:5px;background:#e0e7e4;overflow:hidden}
+.bar span{height:100%;background:#007557}
+[data-route="Speed-Focused Route"] .bar span{background:#794dce}
+[data-route="Speed-Focused Route"][aria-pressed=true]{background:#f7f4ff;border-color:#794dce;box-shadow:inset 0 0 0 1px #794dce}
+[data-route="Speed-Focused Route"] .comparison{color:#6440ae}
+#selection{font-size:14px;margin:0 0 12px}
+#options{scroll-margin-top:18px}
+@media(max-width:540px){
+ .cards{grid-template-columns:1fr}
+ .route{display:grid;grid-template-columns:1fr auto;gap:4px 8px}
+ .route .duration{grid-column:2;grid-row:1/3;text-align:right}
+ .route strong{margin:0}
+ .route .bar,.route .comparison,.route>span:nth-child(4){grid-column:1/-1}
+ .route b{font-size:14px}
+ .route .goal{font-size:12px}
+ .route .comparison:empty{display:none}
+}

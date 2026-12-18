@@ -232,7 +232,7 @@
   },
   "Air quality": 35,
   "DC alerts": [],
-  "Route 1": {
+  "Lower-Traffic Route": {
     "path": [
       [
         38.911072,
@@ -1151,7 +1151,7 @@
     "minutes": 15.3,
     "coverage": 87.7
   },
-  "Route 2": {
+  "Speed-Focused Route": {
     "path": [
       [
         38.911072,

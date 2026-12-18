@@ -63,7 +63,9 @@ def test_live_form_with_lime_offline(client, monkeypatch):
     monkeypatch.setattr(
         feeds,
         "route",
-        lambda a, b, profile: sample["Route 1" if profile == "safety" else "Route 2"],
+        lambda a, b, profile: sample[
+            "Lower-Traffic Route" if profile == "safety" else "Speed-Focused Route"
+        ],
     )
     page = client.post("/", data=TRIP).text
     assert "Unavailable feeds: Lime" in page
@@ -116,7 +118,9 @@ def test_lane_coverage_by_distance(monkeypatch):
 def test_route_labels(first, second, expected):
     data = {
         name: dict(minutes=t, coverage=p)
-        for name, (t, p) in zip(("Route 1", "Route 2"), (first, second))
+        for name, (t, p) in zip(
+            ("Lower-Traffic Route", "Speed-Focused Route"), (first, second)
+        )
     }
     routes = app.compare_routes(data)
     assert tuple(r["labels"] for r in routes.values()) == expected
@@ -124,8 +128,45 @@ def test_route_labels(first, second, expected):
 
 def test_one_route_cannot_win_comparison():
     assert (
-        app.compare_routes({"Route 2": {"minutes": 10, "coverage": 80}})["Route 2"][
-            "labels"
-        ]
+        app.compare_routes({"Speed-Focused Route": {"minutes": 10, "coverage": 80}})[
+            "Speed-Focused Route"
+        ]["labels"]
         == []
     )
+
+
+def test_route_specific_lime_and_selection():
+    start, end = feeds.LANDMARKS.values()
+    quiet = "Lower-Traffic Route"
+    quick = "Speed-Focused Route"
+    data = {
+        quiet: dict(km=8.3, minutes=25.3, coverage=27),
+        quick: dict(km=8, minutes=24.4, coverage=46),
+        "Weather": dict(temperature=18, rain=0, wind=10),
+        "DC alerts": [],
+        "Air quality": 35,
+        "Lime": [dict(point=start, disabled=False, reserved=False, range=10.5)],
+    }
+    trip = app.result(data, [], start, end)
+    assert trip["selected"] == quick
+    assert trip["plans"][quick]["title"] == "Ride"
+    assert trip["plans"][quiet]["title"] == "No nearby option"
+    assert app.result(data, [], start, end, quiet)["selected"] == quiet
+    data["Lime"][0]["range"] = 18
+    assert app.result(data, [], start, end)["selected"] == quick
+    del data[quiet]
+    assert app.result(data, [quiet], start, end, quiet)["selected"] == quick
+    del data[quick]
+    assert (
+        app.result(data, [quiet, quick], start, end)["plans"][""]["title"]
+        == "Unable to advise"
+    )
+
+
+def test_cards_explain_the_two_profiles(client):
+    page = client.get("/").text
+    assert "Favors quieter streets" in page
+    assert "Prioritizes shorter ride times" in page
+    assert 'data-plan="Speed-Focused Route"' in page
+    assert 'data-plan="Lower-Traffic Route"' in page
+    assert "Route 1" not in page and "Route 2" not in page
