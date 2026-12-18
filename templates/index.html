@@ -75,6 +75,7 @@
   <span class="duration"><strong>{{r.minutes|round(1)}} min</strong> {{r.km|round(1)}} km</span>
   <span>{{r.coverage|round|int}}% on bike lanes or paths</span>
   <span class="bar"><span style="width:{{r.coverage|round|int}}%"></span></span>
+  <span class="signal-count">{% if r.signal_count is defined %}{{r.signal_count}} traffic light{{'s' if r.signal_count != 1}} <span>(est.)</span>{% else %}Traffic lights unavailable{% endif %}</span>
   <span class="comparison">{{r.labels|join(' · ')}}</span>
 </button>
 {% else %}<p>Routes unavailable. Refresh to try again.</p>{% endfor %}
@@ -87,7 +88,15 @@
 {% endfor %}
 </div>
 <div id="map" aria-label="Trip map">Loading map…</div>
-<div class="controls"><label><input type="checkbox" id="lanes"> DC lanes and trails</label><label><input type="checkbox" id="markers"> Rentals</label></div>
+<div class="controls">
+{% if routes and routes[selected].signals is defined %}<label><input type="checkbox" id="signals"> Traffic lights</label>{% endif %}<label><input type="checkbox" id="lanes"> DC lanes and trails</label><label><input type="checkbox" id="markers"> Rentals</label></div>
+{% for name,route in routes.items() if route.signals is defined %}
+<details class="crossings" data-plan="{{name}}" {% if name!=selected %}hidden{% endif %}>
+<summary>Traffic lights along this route ({{route.signal_count}})</summary>
+<p>Each marker represents one active DDOT signal controller within 20 m of the route. A controller can serve several crossings. Nearby streets and overpasses can affect the estimate. Signal timing is unavailable.</p>
+{% if route.signals %}<ol>{% for signal in route.signals %}<li>{{signal.name}}</li>{% endfor %}</ol>{% endif %}
+</details>
+{% endfor %}
 <div id="tile-notice" role="status"></div>
 <div id="notice" role="status"></div>
 <p>Riding times exclude walking. Lane coverage includes painted lanes and separated paths. The lower-traffic profile uses road types. Live traffic counts are unavailable.</p>

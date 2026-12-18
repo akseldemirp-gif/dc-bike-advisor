@@ -32,17 +32,18 @@ const trip = document.querySelector('#trip');
 if (trip) {
   const canvas = document.querySelector('#map');
   const buttons = document.querySelectorAll('.route');
-  const lines = window.L ? drawMap(JSON.parse(trip.textContent)) : {};
+  const mapView = window.L ? drawMap(JSON.parse(trip.textContent)) : null;
   function choose(button) {
     const name = button.dataset.route;
     form.elements.preferred.value = name;
+    mapView?.showSignals(name);
     for (const panel of document.querySelectorAll('[data-plan]')) {
       panel.hidden = panel.dataset.plan !== name;
     }
     for (const item of buttons) {
       const selected = item === button;
       item.setAttribute('aria-pressed', String(selected));
-      const line = lines[item.dataset.route];
+      const line = mapView?.lines[item.dataset.route];
       if (line) {
         line.setStyle({weight:selected ? 6 : 4, opacity:selected ? 1 : .52});
         if (selected) line.bringToFront();
@@ -51,7 +52,7 @@ if (trip) {
   }
   for (const button of buttons) {
     button.onclick = () => choose(button);
-    lines[button.dataset.route]?.on('click', () => choose(button));
+    mapView?.lines[button.dataset.route]?.on('click', () => choose(button));
     if (button.getAttribute('aria-pressed') === 'true') choose(button);
   }
   if (!window.L) {
@@ -138,5 +139,21 @@ function drawMap({start, end, routes, rides}) {
     notice.textContent = legend;
     toggle.disabled = false;
   };
-  return lines;
+  const signalToggle = document.querySelector('#signals');
+  const signalLayer = L.layerGroup().addTo(map);
+  function showSignals(name) {
+    signalLayer.clearLayers();
+    if (!signalToggle?.checked) return;
+    for (const [index, signal] of routes[name].signals.entries()) {
+      const tip = document.createElement('span');
+      tip.textContent = (index + 1) + '. ' + signal.name;
+      L.circleMarker(signal.point, {
+        radius: 5, color: '#342708', weight: 1.8, fillColor: '#ffd443', fillOpacity: 1
+      }).bindTooltip(tip).bindPopup(tip.cloneNode(true)).addTo(signalLayer);
+    }
+  }
+  if (signalToggle) {
+    signalToggle.onchange = () => showSignals(form.elements.preferred.value);
+  }
+  return {lines, showSignals};
 }

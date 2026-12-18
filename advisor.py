@@ -88,3 +88,43 @@ def advice(weather, route, rides, missing):
             reasons.append(f"No Bikeshare {label} within 500 m.")
     reasons.append("No Lime within 400 m with enough confirmed range.")
     return "No nearby option", " ".join(reasons)
+
+
+def route_signals(path, inventory):
+    """Find unique DDOT controllers within 20 m of a route segment, in ride order."""
+    if len(path) < 2:
+        return []
+    latitude, longitude = path[0]
+    east_scale = 111195 * cos(radians(latitude))
+
+    def meters(point):
+        return (point[1] - longitude) * east_scale, (point[0] - latitude) * 111195
+
+    # Use 100 m cells so each segment checks only nearby signals.
+    cells = {}
+    for signal in inventory:
+        x, y = meters(signal["point"])
+        cells.setdefault((x // 100, y // 100), []).append((x, y, signal))
+    found = {}
+    radius = 20
+    for start, end in zip(path, path[1:]):
+        x, y = meters(start)
+        u, v = meters(end)
+        dx, dy = u - x, v - y
+        length_squared = dx * dx + dy * dy
+        if not length_squared:
+            continue
+        hits = []
+        for i in range(
+            int((min(x, u) - radius) // 100), int((max(x, u) + radius) // 100) + 1
+        ):
+            for j in range(
+                int((min(y, v) - radius) // 100), int((max(y, v) + radius) // 100) + 1
+            ):
+                for px, py, signal in cells.get((i, j), ()):
+                    t = max(0, min(1, ((px - x) * dx + (py - y) * dy) / length_squared))
+                    if (px - x - t * dx) ** 2 + (py - y - t * dy) ** 2 <= radius**2:
+                        hits.append((t, signal))
+        for _, signal in sorted(hits, key=lambda hit: hit[0]):
+            found.setdefault(signal["id"], signal)
+    return list(found.values())

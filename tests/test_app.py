@@ -56,6 +56,7 @@ def test_live_form_with_lime_offline(client, monkeypatch):
         raise requests.Timeout()
 
     monkeypatch.setattr(feeds, "vehicles", timeout)
+    monkeypatch.setattr(feeds, "signals", timeout)
     monkeypatch.setattr(feeds, "stations", lambda: sample["Capital Bikeshare"])
     monkeypatch.setattr(feeds, "forecast", lambda p: sample["Weather"])
     monkeypatch.setattr(feeds, "air", lambda p: 35)
@@ -170,3 +171,43 @@ def test_cards_explain_the_two_profiles(client):
     assert 'data-plan="Speed-Focused Route"' in page
     assert 'data-plan="Lower-Traffic Route"' in page
     assert "Route 1" not in page and "Route 2" not in page
+
+
+def test_signal_segment_matching_and_deduplication():
+    path = [[38.9, -77.005], [38.9, -77.0], [38.9, -77.0], [38.9, -76.996]]
+    signals = [
+        dict(id=1, point=[38.9, -77.0]),
+        dict(id=2, point=[38.9001, -77.002]),
+        dict(id=3, point=[38.9003, -77.001]),
+        dict(id=1, point=[38.9, -76.9999]),
+        dict(id=4, point=[38.9, -76.995]),
+    ]
+    assert [s["id"] for s in app.route_signals(path, signals)] == [2, 1]
+
+
+def test_signal_winner_tie_and_outage():
+    a, b = "Lower-Traffic Route", "Speed-Focused Route"
+    data = {
+        a: dict(minutes=10, coverage=30, path=[[38.9, -77], [38.9, -77.01]]),
+        b: dict(minutes=12, coverage=35, path=[[38.91, -77], [38.91, -77.01]]),
+    }
+    assert "signal_count" not in app.compare_routes(data)[a]
+    data["Traffic lights"] = [dict(id=42, point=[38.9, -77.005])]
+    routes = app.compare_routes(data)
+    assert routes[b]["signal_count"] == 0
+    assert "Fewest traffic lights" in routes[b]["labels"]
+    assert "Fewest traffic lights" not in routes[a]["labels"]
+    data[b]["path"] = data[a]["path"]
+    assert "Same traffic light count" in app.compare_routes(data)[a]["labels"]
+    del data[a]
+    assert app.compare_routes(data)[b]["labels"] == []
+
+
+@pytest.mark.parametrize(
+    "payload", [{"features": []}, {"features": [{}], "exceededTransferLimit": True}]
+)
+def test_incomplete_signals_are_unavailable(payload, monkeypatch):
+    monkeypatch.setattr(feeds, "signal_expiry", 0)
+    monkeypatch.setattr(feeds, "get", lambda *args, **kwargs: payload)
+    with pytest.raises(ValueError):
+        feeds.signals()

@@ -186,3 +186,49 @@ def route(start, end, profile):
         coverage=100 * lanes / total,
         path=[[p[1], p[0]] for p in feature["geometry"]["coordinates"]],
     )
+
+
+SIGNAL_URL = (
+    "https://maps2.dcgis.dc.gov/arcgis/rest/services/DCGIS_DATA/"
+    "Transportation_Signs_Signals_Lights_WebMercator/MapServer/170/query"
+)
+signal_lock = threading.Lock()
+signal_cache = None
+signal_expiry = 0
+
+
+def signals():
+    """Cache only the public city inventory. Never send trip coordinates to DDOT."""
+    global signal_cache, signal_expiry
+    with signal_lock:
+        if time.monotonic() < signal_expiry:
+            return signal_cache
+        data = get(
+            SIGNAL_URL,
+            where="STATUS = 'Active'",
+            outFields="ACISA,INTERSECTIONNAME",
+            outSR=4326,
+            f="geojson",
+        )
+        if (
+            not data.get("features")
+            or data.get("exceededTransferLimit")
+            or data.get("properties", {}).get("exceededTransferLimit")
+        ):
+            raise ValueError("Incomplete DDOT traffic signal inventory")
+        rows = []
+        for feature in data["features"]:
+            props = feature["properties"]
+            lon, lat = feature["geometry"]["coordinates"][:2]
+            if props["ACISA"] is None or not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                raise ValueError("Invalid traffic signal")
+            rows.append(
+                dict(
+                    id=props["ACISA"],
+                    name=props["INTERSECTIONNAME"] or "Signalized crossing",
+                    point=[lat, lon],
+                )
+            )
+        signal_cache = rows
+        signal_expiry = time.monotonic() + 3600
+        return rows
