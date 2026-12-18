@@ -1,0 +1,100 @@
+"""Exercise the Flask entry points with saved data and no public API calls."""
+
+import json
+from pathlib import Path
+from time import monotonic
+
+import pytest
+import requests
+
+import app
+import feeds
+
+TRIP = {"origin": "Dupont Circle", "destination": "Union Station"}
+
+
+@pytest.fixture
+def client(monkeypatch):
+    def offline(*args, **kwargs):
+        pytest.fail("Unexpected external request")
+
+    monkeypatch.setattr(requests, "get", offline)
+    return app.app.test_client()
+
+
+def test_notebook_example(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Simulated weather" in response.text
+    assert "43.9 km range" in response.text
+    assert "217 m" in response.text
+    assert "88% on bike lanes" in response.text
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize("destination", ["", " ", "x" * 161, "Dupont Circle"])
+def test_invalid_trip(client, destination):
+    result = client.post("/", data={**TRIP, "destination": destination})
+    assert 'role="alert"' in result.text
+    assert 'value="Dupont Circle"' in result.text
+    assert "Ride options" not in result.text
+
+
+def test_unmatched_place_escaped(client, monkeypatch):
+    monkeypatch.setattr(feeds, "get", lambda *args, **kwargs: [])
+    response = client.post(
+        "/", data={**TRIP, "destination": "<script>alert(1)</script>"}
+    )
+    assert "confirm the destination" in response.text
+    assert "<script>alert(1)" not in response.text
+
+
+def test_live_form_with_lime_offline(client, monkeypatch):
+    sample = json.loads(Path("sample.json").read_text())
+
+    def timeout():
+        raise requests.Timeout()
+
+    monkeypatch.setattr(feeds, "vehicles", timeout)
+    monkeypatch.setattr(feeds, "stations", lambda: sample["Capital Bikeshare"])
+    monkeypatch.setattr(feeds, "forecast", lambda p: sample["Weather"])
+    monkeypatch.setattr(feeds, "air", lambda p: 35)
+    monkeypatch.setattr(feeds, "alerts", lambda: [])
+    monkeypatch.setattr(
+        feeds,
+        "route",
+        lambda a, b, profile: sample["Lane-focused" if profile == "safety" else "Fast"],
+    )
+    page = client.post("/", data=TRIP).text
+    assert "Unavailable feeds: Lime" in page
+    assert "Capital Bikeshare available" in page
+    assert "Simulated weather" not in page
+
+
+def test_timeout_is_not_empty_supply():
+    assert app.fetch({"Lime": (lambda: [],)}, monotonic() + 1) == ({"Lime": []}, [])
+
+    def broken():
+        raise requests.Timeout()
+
+    assert app.fetch({"Lime": (broken,)}, monotonic() + 1) == ({}, ["Lime"])
+
+
+def test_lane_coverage_by_distance(monkeypatch):
+    feature = {
+        "properties": {
+            "messages": [
+                ["Distance", "WayTags"],
+                ["250", "cycleway:right=lane"],
+                ["750", "cycleway=shared_lane"],
+            ],
+            "track-length": "1000",
+            "total-time": "240",
+        },
+        "geometry": {"coordinates": [[-77, 38.9], [-77.01, 38.9]]},
+    }
+    monkeypatch.setattr(feeds, "get", lambda *args, **kwargs: {"features": [feature]})
+    route = feeds.route(*feeds.LANDMARKS.values(), "safety")
+    assert route["coverage"] == 25
+    assert route["minutes"] == 4
+    assert route["path"][0] == [38.9, -77]
