@@ -38,9 +38,10 @@ article p{margin-top:2px}
 .route[aria-pressed=true]{background:#f1f9f5;border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
 .route b,.route span{display:block}
 .route b{color:var(--ink)}
+.route .comparison{font-weight:bold;color:var(--green);margin-top:3px}
 .route strong{display:inline-block;font-size:23px;letter-spacing:-.7px;color:var(--ink);margin:5px 8px 2px 0}
 i{display:inline-block;width:24px;border-top:4px solid #007557;margin:0 8px 4px 0}
-[data-route=Fast] i{border-top:4px dashed #794dce}
+[data-route="Route 2"] i{border-top:4px dashed #794dce}
 #map{height:clamp(390px,53vh,660px);border-radius:12px;background:#e8efea}
 .controls{justify-content:start;gap:20px;margin:14px 0 4px}
 .controls label{display:flex;gap:5px;align-items:center;cursor:pointer}

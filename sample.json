@@ -232,7 +232,7 @@
   },
   "Air quality": 35,
   "DC alerts": [],
-  "Lane-focused": {
+  "Route 1": {
     "path": [
       [
         38.911072,
@@ -1151,7 +1151,7 @@
     "minutes": 15.3,
     "coverage": 87.7
   },
-  "Fast": {
+  "Route 2": {
     "path": [
       [
         38.911072,
