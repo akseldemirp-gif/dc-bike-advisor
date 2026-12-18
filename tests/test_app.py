@@ -63,7 +63,7 @@ def test_live_form_with_lime_offline(client, monkeypatch):
     monkeypatch.setattr(
         feeds,
         "route",
-        lambda a, b, profile: sample["Lane-focused" if profile == "safety" else "Fast"],
+        lambda a, b, profile: sample["Route 1" if profile == "safety" else "Route 2"],
     )
     page = client.post("/", data=TRIP).text
     assert "Unavailable feeds: Lime" in page
@@ -98,3 +98,34 @@ def test_lane_coverage_by_distance(monkeypatch):
     assert route["coverage"] == 25
     assert route["minutes"] == 4
     assert route["path"][0] == [38.9, -77]
+
+
+@pytest.mark.parametrize(
+    "first,second,expected",
+    [
+        ((25.3, 27), (24.4, 46), ([], ["Fastest", "Most bike lane coverage"])),
+        ((15.3, 88), (13.8, 55), (["Most bike lane coverage"], ["Fastest"])),
+        ((12, 90), (14, 60), (["Fastest", "Most bike lane coverage"], [])),
+        (
+            (10.01, 45.8),
+            (10.02, 46.1),
+            (["Same time", "Same lane coverage"], ["Same time", "Same lane coverage"]),
+        ),
+    ],
+)
+def test_route_labels(first, second, expected):
+    data = {
+        name: dict(minutes=t, coverage=p)
+        for name, (t, p) in zip(("Route 1", "Route 2"), (first, second))
+    }
+    routes = app.compare_routes(data)
+    assert tuple(r["labels"] for r in routes.values()) == expected
+
+
+def test_one_route_cannot_win_comparison():
+    assert (
+        app.compare_routes({"Route 2": {"minutes": 10, "coverage": 80}})["Route 2"][
+            "labels"
+        ]
+        == []
+    )

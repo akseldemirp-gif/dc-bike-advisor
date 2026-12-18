@@ -34,13 +34,36 @@ def fetch(tasks, deadline):
     return data, [key for key in tasks if key not in data]
 
 
+def compare_routes(data):
+    """Compare the displayed values so rounding never creates a false winner."""
+    routes = {
+        name: dict(data[name], labels=[])
+        for name in ("Route 1", "Route 2")
+        if name in data
+    }
+    if len(routes) < 2:
+        return routes
+    for field, digits, best, label, tie in [
+        ("minutes", 1, min, "Fastest", "Same time"),
+        ("coverage", 0, max, "Most bike lane coverage", "Same lane coverage"),
+    ]:
+        values = {name: round(route[field], digits) for name, route in routes.items()}
+        if len(set(values.values())) == 1:
+            for route in routes.values():
+                route["labels"].append(tie)
+        else:
+            winner = best(values, key=values.get)
+            routes[winner]["labels"].append(label)
+    return routes
+
+
 def result(data, missing, start, end):
     weather = dict(
         data.get("Weather", {}),
         aqi=data.get("Air quality"),
         alerts=data.get("DC alerts"),
     )
-    route = data.get("Lane-focused")
+    route = data.get("Route 1")
     rides = options(
         data.get("Capital Bikeshare", []),
         data.get("Lime", []),
@@ -55,7 +78,7 @@ def result(data, missing, start, end):
         title=title,
         reason=reason,
         missing=missing,
-        routes={k: data[k] for k in ("Lane-focused", "Fast") if k in data},
+        routes=compare_routes(data),
         start=start,
         end=end,
         checked=datetime.now(feeds.DC).strftime("%I:%M %p %Z"),
@@ -112,8 +135,8 @@ def index():
             "Weather": (feeds.forecast, a),
             "DC alerts": (feeds.alerts,),
             "Air quality": (feeds.air, a),
-            "Lane-focused": (feeds.route, a, b, "safety"),
-            "Fast": (feeds.route, a, b, "fastbike"),
+            "Route 1": (feeds.route, a, b, "safety"),
+            "Route 2": (feeds.route, a, b, "fastbike"),
         },
         deadline,
     )

@@ -47,10 +47,10 @@ function drawMap({start, end, routes, rides}) {
   const bounds = L.latLngBounds([start,end]);
   const lines = {};
   for (const [name, route] of Object.entries(routes)) {
-    const fast = name === 'Fast';
+    const dashed = name === 'Route 2';
     lines[name] = L.polyline(route.path, {
-      color:fast ? '#794dce' : '#007557', dashArray:fast ? '9 8' : null, weight:5
-    }).bindTooltip(name).addTo(map);
+      color:dashed ? '#794dce' : '#007557', dashArray:dashed ? '9 8' : null, weight:5
+    }).bindTooltip([name, ...route.labels].join(' · ')).addTo(map);
     bounds.extend(lines[name].getBounds());
   }
   map.fitBounds(bounds, {padding:[34,34]});

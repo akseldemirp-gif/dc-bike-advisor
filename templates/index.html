@@ -56,7 +56,7 @@
 <div class="top"><h2>Compare routes</h2><small>{{'Sample data' if sample else 'Leaving now'}}</small></div>
 <div class="cards">
 {% for name,r in routes.items() %}
-<button type="button" class="route" data-route="{{name}}" aria-pressed="{{'true' if loop.first else 'false'}}"><b><i></i>{{name}}</b>
+<button type="button" class="route" data-route="{{name}}" aria-pressed="{{'true' if loop.first else 'false'}}"><b><i></i>{{name}}</b>{% for label in r.labels %}<span class="comparison">{{label}}</span>{% endfor %}
 <strong>{{r.minutes|round(1)}} min</strong> {{r.km|round(1)}} km
 <span>{{r.coverage|round|int}}% on bike lanes or paths</span></button>
 {% else %}<p>Routes unavailable. Refresh to try again.</p>{% endfor %}
@@ -64,7 +64,7 @@
 <div id="map" aria-label="Trip map">Loading map…</div>
 <div class="controls"><label><input type="checkbox" id="lanes"> DC lanes and trails</label><label><input type="checkbox" id="markers"> Rentals</label></div>
 <div id="notice" role="status"></div>
-<p>Riding times exclude walking. Lane coverage includes painted lanes and separated paths. The recommendation uses the lane-focused route.</p>
+<p>Riding times exclude walking. Lane coverage includes painted lanes and separated paths. The ride and Lime range checks use Route 1, BRouter’s safety profile. Selecting a route highlights it on the map.</p>
 <script id="trip" type="application/json">{{dict(routes=routes,start=start,end=end,rides=rides)|tojson}}</script>
 </section>
 {% endif %}
