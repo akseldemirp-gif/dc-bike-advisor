@@ -10,7 +10,7 @@ import requests
 from flask import Flask, render_template, request
 
 import feeds
-from advisor import advice, distance, options
+from advisor import advice, distance, options, route_signals
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8192
@@ -41,12 +41,19 @@ def compare_routes(data):
         for name in ("Lower-Traffic Route", "Speed-Focused Route")
         if name in data
     }
+    for route in routes.values():
+        if data.get("Traffic lights") is not None and len(route.get("path", [])) >= 2:
+            route["signals"] = route_signals(route["path"], data["Traffic lights"])
+            route["signal_count"] = len(route["signals"])
     if len(routes) < 2:
         return routes
     for field, digits, best, label, tie in [
         ("minutes", 1, min, "Fastest", "Same time"),
         ("coverage", 0, max, "Most bike lane coverage", "Same lane coverage"),
+        ("signal_count", 0, min, "Fewest traffic lights", "Same traffic light count"),
     ]:
+        if any(field not in route for route in routes.values()):
+            continue
         values = {name: round(route[field], digits) for name, route in routes.items()}
         if len(set(values.values())) == 1:
             for route in routes.values():
@@ -146,6 +153,7 @@ def index():
         {
             "Capital Bikeshare": (feeds.stations,),
             "Lime": (feeds.vehicles,),
+            "Traffic lights": (feeds.signals,),
             "Weather": (feeds.forecast, a),
             "DC alerts": (feeds.alerts,),
             "Air quality": (feeds.air, a),

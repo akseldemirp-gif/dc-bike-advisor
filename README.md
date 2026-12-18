@@ -60,3 +60,11 @@ GitHub Actions runs the same tests on pushes and pull requests. The tests use sa
 The form uses POST. The app keeps no trip database or address logs. Submitted places go to the geocoder when needed. External services receive coordinates or map areas to calculate the trip. Use public landmarks if you prefer.
 
 For a small hosted demo on Linux, install the same requirements and run `gunicorn --workers 1 --threads 4 app:app` behind HTTPS. Keep one worker for the in-process geocoding rate limit. The built-in Flask server is for local use. Review each provider’s terms and limits before wider deployment, especially the [public Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).
+
+## Traffic lights
+
+The route cards compare estimated traffic light counts. Turn on **Traffic lights** to see yellow markers for the selected route. Select a marker for its intersection name, or expand the list below the map for all crossings in ride order.
+
+The app checks the [DDOT Traffic Signals inventory](https://maps2.dcgis.dc.gov/arcgis/rest/services/DCGIS_DATA/Transportation_Signs_Signals_Lights_WebMercator/MapServer/170) for active controllers within 20 meters of each route segment. It counts each controller once per route. A controller may cover several crossings, and a parallel street or overpass can produce a nearby match. Counts do not predict red lights or waiting times.
+
+The citywide data is cached in memory for one hour. Missing or incomplete data disables the comparison. The sample uses a saved subset of the DDOT inventory for its two routes.

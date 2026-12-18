@@ -70,3 +70,9 @@ i{display:inline-block;width:24px;border-top:4px solid #007557;margin:0 8px 4px 
  .route .goal{font-size:12px}
  .route .comparison:empty{display:none}
 }
+.controls{flex-wrap:wrap;gap:8px 16px}
+.route .signal-count{color:var(--ink);font-weight:bold}
+.route .signal-count span{display:inline;font-weight:normal;color:var(--muted)}
+.signal-count::before{content:"";display:inline-block;width:8px;height:8px;border:1.5px solid #342708;background:#ffd443;border-radius:50%;margin-right:6px}
+.crossings ol{max-height:215px;overflow:auto;font-size:14px;line-height:1.8;padding-left:32px}
+@media(max-width:540px){.signal-count{grid-column:1/-1}}
