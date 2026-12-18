@@ -10,8 +10,6 @@ import requests
 DC = ZoneInfo("America/New_York")
 CABI = "https://gbfs.lyft.com/gbfs/2.3/dca-cabi/en/"
 LIME = "https://data.lime.bike/api/partners/v2/gbfs/washington_dc/"
-GIS = ("https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/"
-       "Transportation_Bikes_Trails_WebMercator/MapServer")
 lock = threading.Lock()
 last_search = 0
 LANDMARKS = {"dupont circle": (38.9109436, -77.0427259),
@@ -117,12 +115,3 @@ def route(start, end, profile):
         raise ValueError("Empty route")
     return dict(km=float(props["track-length"])/1000, minutes=float(props["total-time"])/60,
                 coverage=100*lanes/total, path=[[p[1],p[0]] for p in feature["geometry"]["coordinates"]])
-
-
-def layer(number, bounds):
-    data = get(f"{GIS}/{number}/query", geometry=bounds, geometryType="esriGeometryEnvelope",
-               spatialRel="esriSpatialRelIntersects", where="1=1", inSR=4326, outSR=4326,
-               outFields="OBJECTID", geometryPrecision=5, f="geojson")
-    if "features" not in data or data.get("exceededTransferLimit") or data.get("properties",{}).get("exceededTransferLimit"):
-        raise ValueError("Incomplete layer")
-    return data
